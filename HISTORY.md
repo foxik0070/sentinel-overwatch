@@ -1,0 +1,120 @@
+# Change history
+
+## 2026.12.019
+
+### Changes
+
+- `scheduler.enabled: false` switches off only the scheduler checks; InfiniBand and sssd are checked further.
+- `sinfo` is asked for all partitions, including hidden ones and those the service account may not use, so the inventory
+  may grow.
+
+### Improvements
+
+- `--check-config` names values of the `overwatch` section that cannot work and returns an error code.
+- `scheduler.log: false` switches off reading of the controller log.
+
+### Fixes
+
+- A scheduler or an InfiniBand port that disappears is reported even when nothing was open before. An empty node list no
+  longer closes findings.
+- A finding about several nodes takes its severity from the worst of them, and reasons that differ only in numbers are one
+  finding with all its nodes.
+- Unresponsive nodes are found in the controller log as it really writes them; a log nobody has written for three days is
+  reported.
+- A single text in place of a list in the configuration is one item, a wrong `interval` no longer stops the scheduler
+  checks, and neither does a clock set back.
+
+## 2026.12.018
+
+### Fixes
+
+- A job log or InfiniBand ports that are missing or cannot be read no longer close open findings as resolved; after two
+  failed cycles a warning says which check does not work. The same warning covers a failing sssd check.
+- New option `hardware.infiniband: false` switches the InfiniBand check off and closes its findings.
+
+## 2026.12.017
+
+- **A scheduler that does not answer no longer looks healthy.** When `sinfo` fails or runs into the timeout, the open
+  scheduler findings stay open, and after two failed cycles in a row a critical finding says that the job scheduler is
+  unreachable; before, they were all closed as resolved. The same when `sinfo` disappears from a host with open
+  scheduler findings. A scheduler that was uninstalled (no `slurm.conf`, no `slurmctld` and `slurmd` unit) or switched
+  off (`scheduler.enabled: false`) closes its findings. A failed InfiniBand or
+  sssd check closes nothing either.
+- A host without the sssd unit no longer reports a critical "sssd is not active".
+
+## 2026.12.016
+
+- **Security:** no PTR name counts as VPN unless a pattern is configured (the default was `vpn-*`, which anyone can
+  name their own address). Root logins recognised only by that default are now critical: set
+  `overwatch.root_vpn.ptr_patterns` with your domain or `networks`. A config that lists `["vpn-*"]` itself keeps it —
+  add the domain there.
+- **Security:** the node inventory is sent over the same session as the reports (pinned certificate, source address)
+  and follows no redirect.
+
+## 2026.12.015
+
+- The decoy file works without root again: it goes through the agent's decoy channel (sentinel-agent 2026.12.092).
+
+## 2026.12.014
+
+- **Job errors are read from the end of `slurmctld.log`**; on a long log the check used to look at its beginning.
+
+## 2026.12.013
+
+- **The reporter no longer runs as root.** It runs as its own user `sentinel-overwatch` with one capability
+  (`CAP_DAC_READ_SEARCH`). What it still cannot read itself (another process's `/proc`, port ownership — used by
+  the AI-under-root check) it asks sentinel-agent's own root helper instead, over a shared trust group; falls back
+  to root, as before, if the account or that access cannot be set up. Verified end to end on a test machine: the
+  AI-under-root check resolves the same login user and SSH source as it did as root.
+- **Kept the maintenance reservation flag of SLURM nodes** (a trailing `$`) instead of stripping it: a planned
+  outage now reports as a lower severity, not a critical failure.
+
+## 2026.12.012
+
+- **Unit limits:** the service runs at low priority and is bounded (`Nice=5`, `CPUWeight=50`, `IOWeight=50`, `CPUQuota=50%`, `MemoryHigh=200M`, `MemoryMax=400M`, `TasksMax=64`), so it cannot disturb the work on a login or management node. Absolute sizes, because RHEL 8 (systemd 239) ignores percentages. A test guards the values.
+
+## 2026.12.011
+
+- **Reporter** logs a warning when the token goes over plain `http://` or TLS verification is off.
+- Dead server-mode code removed (`report.py`, the old passes and loop, config loading, the sessions check, `--pas`); an unknown mode (`rezim`) is now an error (exit 2).
+
+## 2026.12.010
+
+- Server mode (log collector) removed; it moved to the private detector repository. Added a contract test against the sentinel-agent code and a generic README.
+
+## 2026.12.009 — English
+
+- Code, comments, tests and README in English.
+
+## 2026.12.008
+
+- Compatible with sentinel-agent 2026.12.045 (renamed address description method).
+
+## 2026.12.007
+
+- The severity of a root login is evaluated again on every re-affirmation, not only when the message changes.
+
+## 2026.12.006
+
+- Finding messages in English; Sentinel translates them for the UI. Planned maintenance is never reported as a fault.
+
+## 2026.12.005
+
+- Planned maintenance is not a fault. Root login severity by origin: from the VPN a warning, otherwise critical.
+
+## 2026.12.004
+
+- `ignore_nodes` patterns for nodes deliberately outside the scheduler; ignored nodes are reported as healthy with a flag.
+
+## 2026.12.003
+
+- License PolyForm Noncommercial 1.0.0.
+- Local mode: the reporter runs on top of the sentinel-agent code — read only (no reactions), scheduler checks, an AI agent running as root is critical. Config in the agent format plus an `overwatch` section; hardened systemd unit.
+
+## 2026.12.002
+
+- Automatic registration (issued token), command paths from the config, unit with StateDirectory.
+
+## 2026.12.001
+
+- First version.
