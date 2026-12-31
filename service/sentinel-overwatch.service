@@ -1,0 +1,60 @@
+[Unit]
+Description=Sentinel Overwatch - local status reporter (read only)
+Documentation=https://github.com/foxik0070/sentinel-overwatch
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Not root: it only reads. DAC_READ_SEARCH for logs like slurmctld.log (no write access anywhere).
+# The user is created by the package; if that fails the package puts the unit back to root.
+User=sentinel-overwatch
+Group=sentinel-overwatch
+SupplementaryGroups=systemd-journal
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+Type=notify
+NotifyAccess=main
+ExecStart=/usr/bin/python3 -m overwatch
+WorkingDirectory=/opt/sentinel-overwatch
+Restart=always
+RestartSec=30
+# 78: the config is not valid YAML, starting again would not help
+RestartPreventExitStatus=78
+WatchdogSec=1200s
+# Runs next to real work on login and management nodes: low priority and hard bounds (measured: about 30 MB, one
+# thread, 0.3 % of a core). Absolute sizes, because systemd 239 (RHEL 8) ignores percentages.
+Nice=5
+CPUWeight=50
+IOWeight=50
+CPUQuota=50%
+MemoryHigh=200M
+MemoryMax=400M
+TasksMax=64
+# The config is read again on SIGHUP: `systemctl reload` after editing it.
+ExecReload=/bin/kill -HUP $MAINPID
+
+# Overwatch ONLY READS. It changes nothing on the host, so systemd enforces
+# that instead of relying on the code alone.
+ProtectSystem=strict
+# The only writable place: state and the token issued at registration.
+StateDirectory=sentinel-overwatch
+StateDirectoryMode=0700
+# Read-only, not hidden: authorized_keys of users are checked.
+ProtectHome=read-only
+# No PrivateTmp: processes started from /tmp and SUID files there are checked.
+NoNewPrivileges=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+# AF_NETLINK: `ss` lists listening sockets through netlink.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target
