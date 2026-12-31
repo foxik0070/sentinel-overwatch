@@ -1,0 +1,3 @@
+# Deliberately minimal — this runs on production hosts.
+# Sending goes through urllib from the standard library, not through requests.
+PyYAML>=5.4
