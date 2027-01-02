@@ -1,0 +1,91 @@
+# sentinel-overwatch — example configuration
+#
+# Installed as /etc/sentinel-overwatch/config.yaml, root:sentinel-overwatch,
+# mode 0640 (it holds a token). Overwatch reuses the sentinel-agent checks, so the format is the
+# agent format (see the sentinel-agent README) plus the `overwatch` section.
+# Overwatch only reads: automatic responses are disabled in code, whatever
+# this file says.
+
+sentinel_api:
+  url: "https://sentinel.example.com"    # https, otherwise the token travels in clear text
+  # The host's own token, OR Sentinel's shared registration token
+  # (auto_register_token). On first contact Sentinel registers the host and
+  # returns its own token, stored next to state_file as agent_token.
+  token: "CHANGE_ME"
+  hostname: ""                           # empty = system hostname
+  verify_tls: true
+  ca_bundle: ""
+
+agent_core:
+  state_file: /var/lib/sentinel-overwatch/state.json
+
+intervals:
+  metrics_push_sec: 60
+  boot_delay_sec: 60
+
+checks:
+  services: []                 # e.g. [{name: sshd, severity: CRITICAL}]
+  mounts: []                   # e.g. [{path: /home, severity: CRITICAL}]
+  storage:
+    enabled: true
+    paths: [/, /var]
+    warn_percent: 85
+    crit_percent: 95
+  memory:
+    enabled: true
+  kernel:
+    monitor_oom: true
+    monitor_taint: true
+  system:
+    monitor_time_sync: true
+    monitor_global_systemd: true
+  security:
+    monitor_root_logins: true  # who logged in as root, from where, with which key
+    root_login_ignore_ips: []
+    monitor_ports: true
+    allowed_ports: []
+    allowed_port_owners: []
+    monitor_suspicious: true
+    auth_failures:
+      enabled: true
+      window_minutes: 60
+      threshold: 20
+  ai:
+    monitor_sessions: false    # forced off: no inventory of user AI sessions
+
+overwatch:
+  # A critical finding when an AI agent runs as root. Local model runtimes
+  # (ollama and similar) are not reported.
+  ai_root: true
+  # Root login severity: from the VPN a warning, from anywhere else critical.
+  # A session counts as VPN when its forward-confirmed PTR matches a pattern
+  # or its address is in one of the networks. Whoever owns an address chooses
+  # its PTR name: give patterns with your own domain, never just "vpn-*".
+  root_vpn:
+    ptr_patterns: []           # e.g. ["vpn-*.example.org"]
+    networks: []
+  # Directories searched for scheduler commands in addition to PATH
+  # (a systemd service has a minimal PATH).
+  command_paths: ["/opt/slurm/bin"]
+  # Mounts this host must have (a control node: the shared file systems); missing or hung is critical.
+  mounts: []                   # e.g. ["/shared", "/home"]
+  scheduler:
+    enabled: true              # skipped automatically when no scheduler is installed
+    interval: 300
+    log: /var/log/slurm/slurmctld.log   # false = do not read it, e.g. where another host runs the controller
+    # log_stale_days: 3        # a log not written this long counts as a failed check
+    ignore_reasons: []         # drain reasons that are intentional
+    ignore_nodes: []           # node name patterns outside the scheduler on purpose, e.g. [login*, head*]
+    # Daemons checked where their unit is enabled; [] = none.
+    # units: [slurmctld, slurmdbd, munge]
+    # A finding about nodes is critical with more than this share of nodes out, or a node out this long (off by default).
+    # critical_percent: 20
+    # critical_after_hours: 48
+    # Name under which the node inventory is stored (default: hostname).
+    # cluster: ""
+    # pending_minutes: 60      # jobs pending longer because of a fault (ReqNodeNotAvail, launch failed)
+    # completing_minutes: 15   # jobs completing longer
+    # resolve_checks: 2        # a finding about nodes is closed after this many checks without it (1 = at once)
+  hardware:
+    # infiniband: false        # switch the InfiniBand check off (also closes its findings, e.g. after removing the card)
+    ignore_ib_ports: []        # unused InfiniBand ports are permanently down, e.g. ["mlx5_1/1"]
